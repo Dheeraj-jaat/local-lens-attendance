@@ -285,7 +285,7 @@ class AttendanceTests(unittest.TestCase):
         self.assertEqual(anon.post("/api/admin/login", data={"password": "wrong-pw"}).status_code, 429)
 
     def test_haircut_shave_template_update_matches_new_look(self) -> None:
-        person_id, _ = self._enroll_person("", "23BCON1452")
+        person_id, _ = self._enroll_person("Dheeraj", "23BCON1452")
         shaved_vec = np.ones(128, dtype=np.float64) * 0.36
         with (
             patch.object(attendance_app.face_recognition, "face_locations", return_value=[(30, 190, 190, 40)]),
@@ -316,7 +316,7 @@ class AttendanceTests(unittest.TestCase):
             self.assertEqual(rec.json()["matched"][0]["confidence"], 100.0)
 
     def test_duplicate_face_enrollment_rejected(self) -> None:
-        _, fake_vec = self._enroll_person("", "23BCON1452")
+        _, fake_vec = self._enroll_person("Dheeraj", "23BCON1452")
         with (
             patch.object(attendance_app.face_recognition, "face_locations", return_value=[(30, 190, 190, 40)]),
             patch.object(attendance_app.face_recognition, "face_encodings", return_value=[fake_vec]),
@@ -324,11 +324,11 @@ class AttendanceTests(unittest.TestCase):
         ):
             dup = self.client.post(
                 "/api/enroll",
-                data={"name": " Duplicate", "identifier": "9999"},
+                data={"name": "Dheeraj Duplicate", "identifier": "9999"},
                 files={"file": ("dup.jpg", make_jpeg_bytes(2), "image/jpeg")},
             )
             self.assertEqual(dup.status_code, 409)
-            self.assertIn("already enrolled as ", dup.json()["detail"])
+            self.assertIn("already enrolled as Dheeraj", dup.json()["detail"])
 
     def test_admin_face_setup_and_liveness_unlock_isolated_from_regular_users(self) -> None:
         admin_vec = np.ones(128, dtype=np.float64) * 0.15
