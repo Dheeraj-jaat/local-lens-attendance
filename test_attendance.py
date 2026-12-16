@@ -82,7 +82,7 @@ class AttendanceTests(unittest.TestCase):
         setup_res = self.client.post("/api/admin/setup", data={"password": "admin-secret-123"})
         self.assertEqual(setup_res.status_code, 200, setup_res.text)
 
-    def _enroll_person(self, name: str = "Divyan Choudhary", identifier: str = "23BCON1995") -> tuple[str, np.ndarray]:
+    def _enroll_person(self, name: str = "Dheeraj", identifier: str = "23BCON1452") -> tuple[str, np.ndarray]:
         fake_vec = np.ones(128, dtype=np.float64) * 0.25
         with (
             patch.object(attendance_app.face_recognition, "face_locations", return_value=[(30, 190, 190, 40)]),
@@ -180,7 +180,7 @@ class AttendanceTests(unittest.TestCase):
             self.assertTrue(body1["liveness_verified"])
             self.assertGreater(body1["liveness_score"], 60.0)
             matched1 = body1["matched"][0]
-            self.assertEqual(matched1["name"], "Divyan Choudhary")
+            self.assertEqual(matched1["name"], "Dheeraj")
             self.assertFalse(matched1["already_marked"])
             self.assertEqual(matched1["confidence"], 100.0)
             self.assertGreater(matched1["feature_similarity"], 85.0)
@@ -207,7 +207,7 @@ class AttendanceTests(unittest.TestCase):
         att = self.client.get("/api/attendance").json()
         self.assertEqual(att["present_count"], 1)
         self.assertEqual(att["absent_count"], 0)
-        self.assertEqual(att["records"][0]["person_name"], "Divyan Choudhary")
+        self.assertEqual(att["records"][0]["person_name"], "Dheeraj")
         self.assertGreater(att["records"][0]["liveness_score"], 60.0)
         self.assertGreater(att["records"][0]["feature_similarity"], 85.0)
 
@@ -217,11 +217,11 @@ class AttendanceTests(unittest.TestCase):
 
         hist = self.client.get(f"/api/attendance/person/{person_id}").json()["records"]
         self.assertEqual(len(hist), 1)
-        self.assertEqual(hist[0]["person_name"], "Divyan Choudhary")
+        self.assertEqual(hist[0]["person_name"], "Dheeraj")
 
         csv_res = self.client.get("/api/attendance/export")
         self.assertEqual(csv_res.status_code, 200)
-        self.assertIn("Divyan Choudhary", csv_res.text)
+        self.assertIn("Dheeraj", csv_res.text)
         self.assertIn("Liveness (%)", csv_res.text)
         self.assertIn("Feature Match (%)", csv_res.text)
 
@@ -231,7 +231,7 @@ class AttendanceTests(unittest.TestCase):
         wb_daily = load_workbook(io.BytesIO(xlsx_daily.content))
         self.assertIn("Daily Register", wb_daily.sheetnames)
         ws_daily = wb_daily["Daily Register"]
-        self.assertEqual(ws_daily.cell(row=2, column=2).value, "Divyan Choudhary")
+        self.assertEqual(ws_daily.cell(row=2, column=2).value, "Dheeraj")
         self.assertEqual(ws_daily.cell(row=2, column=4).value, "Present")
 
         # Monthly Excel export
@@ -240,7 +240,7 @@ class AttendanceTests(unittest.TestCase):
         wb_monthly = load_workbook(io.BytesIO(xlsx_monthly.content))
         self.assertEqual(wb_monthly.sheetnames, ["Monthly Summary", "Detailed Logs"])
         ws_sum = wb_monthly["Monthly Summary"]
-        self.assertEqual(ws_sum.cell(row=2, column=1).value, "Divyan Choudhary")
+        self.assertEqual(ws_sum.cell(row=2, column=1).value, "Dheeraj")
         self.assertEqual(ws_sum.cell(row=2, column=3).value, 1)
         self.assertEqual(ws_sum.cell(row=2, column=5).value, 100.0)
 
@@ -285,7 +285,7 @@ class AttendanceTests(unittest.TestCase):
         self.assertEqual(anon.post("/api/admin/login", data={"password": "wrong-pw"}).status_code, 429)
 
     def test_haircut_shave_template_update_matches_new_look(self) -> None:
-        person_id, _ = self._enroll_person("Divyan", "23BCON1995")
+        person_id, _ = self._enroll_person("", "23BCON1452")
         shaved_vec = np.ones(128, dtype=np.float64) * 0.36
         with (
             patch.object(attendance_app.face_recognition, "face_locations", return_value=[(30, 190, 190, 40)]),
@@ -316,7 +316,7 @@ class AttendanceTests(unittest.TestCase):
             self.assertEqual(rec.json()["matched"][0]["confidence"], 100.0)
 
     def test_duplicate_face_enrollment_rejected(self) -> None:
-        _, fake_vec = self._enroll_person("Divyan", "23BCON1995")
+        _, fake_vec = self._enroll_person("", "23BCON1452")
         with (
             patch.object(attendance_app.face_recognition, "face_locations", return_value=[(30, 190, 190, 40)]),
             patch.object(attendance_app.face_recognition, "face_encodings", return_value=[fake_vec]),
@@ -324,11 +324,11 @@ class AttendanceTests(unittest.TestCase):
         ):
             dup = self.client.post(
                 "/api/enroll",
-                data={"name": "Divyan Duplicate", "identifier": "9999"},
+                data={"name": " Duplicate", "identifier": "9999"},
                 files={"file": ("dup.jpg", make_jpeg_bytes(2), "image/jpeg")},
             )
             self.assertEqual(dup.status_code, 409)
-            self.assertIn("already enrolled as Divyan", dup.json()["detail"])
+            self.assertIn("already enrolled as ", dup.json()["detail"])
 
     def test_admin_face_setup_and_liveness_unlock_isolated_from_regular_users(self) -> None:
         admin_vec = np.ones(128, dtype=np.float64) * 0.15
